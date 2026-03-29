@@ -21,16 +21,55 @@ import { extractAllFacets } from "./facets";
 import { runAnalysis } from "./analysis";
 import { renderReport } from "./report";
 
+const ZEN_EXE = "/mnt/c/Program Files/Zen Browser/zen.exe";
+
 export default function (pi: ExtensionAPI) {
   pi.registerCommand("insights", {
     description: "Generate an HTML report analyzing your pi coding sessions",
-    handler: async (_args, ctx) => {
-      await runInsights(ctx);
+    handler: async (args, ctx) => {
+      const subcmd = (args ?? "").trim().toLowerCase();
+
+      if (subcmd === "open") {
+        await openReport(pi, ctx);
+        return;
+      }
+
+      if (subcmd === "clear") {
+        await clearCache(ctx);
+        return;
+      }
+
+      await runInsights(pi, ctx);
     },
   });
 }
 
-async function runInsights(ctx: ExtensionCommandContext): Promise<void> {
+async function openReport(pi: ExtensionAPI, ctx: ExtensionCommandContext): Promise<void> {
+  const { ui } = ctx;
+  try {
+    const winPath = await pi.exec("wslpath", ["-w", REPORT_FILE]);
+    if (winPath.code !== 0) throw new Error(winPath.stderr);
+    const path = winPath.stdout.trim();
+    await pi.exec(ZEN_EXE, [path]);
+    ui.notify("Opened report in Zen Browser", "success");
+  } catch (e: unknown) {
+    ui.notify(`Could not open Zen Browser: ${e instanceof Error ? e.message : e}`, "error");
+  }
+}
+
+async function clearCache(ctx: ExtensionCommandContext): Promise<void> {
+  const { ui } = ctx;
+  const { rm } = await import("node:fs/promises");
+  try {
+    await rm(FACETS_DIR, { recursive: true, force: true });
+    await import("node:fs/promises").then((m) => m.mkdir(FACETS_DIR, { recursive: true }));
+    ui.notify("Facets cache cleared — next /insights run will re-analyze all sessions", "success");
+  } catch (e: unknown) {
+    ui.notify(`Could not clear cache: ${e instanceof Error ? e.message : e}`, "error");
+  }
+}
+
+async function runInsights(pi: ExtensionAPI, ctx: ExtensionCommandContext): Promise<void> {
   const { ui, model, modelRegistry } = ctx;
 
   // Check model is selected
@@ -52,7 +91,7 @@ async function runInsights(ctx: ExtensionCommandContext): Promise<void> {
   try {
     await mkdir(FACETS_DIR, { recursive: true });
   } catch {
-    ui.notify(`Could not create ${INSIGHTS_DIR}`, "error");
+    ui.notify(`Could not create ${FACETS_DIR}`, "error");
     ui.setStatus("insights", "");
     return;
   }
@@ -108,6 +147,9 @@ async function runInsights(ctx: ExtensionCommandContext): Promise<void> {
 
   ui.setStatus("insights", "");
   ui.notify(`✓ Report saved → ${REPORT_FILE}`, "success");
+
+  // Auto-open in Zen Browser
+  await openReport(pi, ctx);
 }
 
 function countProjects(sessions: { project: string }[]): number {
