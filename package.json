@@ -1,0 +1,14 @@
+{
+  "name": "pi-insights",
+  "version": "0.1.0",
+  "description": "Analyze your pi coding agent sessions and generate an interactive HTML insights report — like Claude Code's /insights but for pi.",
+  "keywords": ["pi-package"],
+  "license": "MIT",
+  "pi": {
+    "extensions": ["./extensions/insights/index.ts"]
+  },
+  "peerDependencies": {
+    "@mariozechner/pi-coding-agent": "*",
+    "@mariozechner/pi-ai": "*"
+  }
+}
